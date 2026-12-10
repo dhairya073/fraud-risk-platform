@@ -12,6 +12,10 @@ __pycache__/
 # Jupyter
 .ipynb_checkpoints/
 
+# Temp dirs leaked by pip / pytest into the project root
+pip-*/
+pytest-of-*/
+
 # OS
 Thumbs.db
 .DS_Store

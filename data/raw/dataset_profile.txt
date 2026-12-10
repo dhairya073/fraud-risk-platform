@@ -1,0 +1,142 @@
+==============================================================================
+SYNTHETIC FRAUD DATASET - PROFILE AND VALIDATION REPORT
+==============================================================================
+Generated (UTC)        : 2026-12-10T06:47:14+00:00
+Seed                   : 42
+Clean transactions     : 50,000
+Rows in final CSV      : 50,150  (includes duplicate records)
+Accounts simulated     : 6,000
+Date range             : 2025-01-01 00:09:48  ->  2025-12-31 23:29:08
+Target fraud rate      : 2.6000%
+Expected fraud rate    : 2.6000%
+Realized fraud rate    : 2.5643%
+Messiness              : ENABLED (real-world defects injected on purpose)
+
+------------------------------------------------------------------------------
+DATA QUALITY - BY DESIGN
+------------------------------------------------------------------------------
+The raw feed is deliberately imperfect. Your EDA must find these and
+your preprocessing must clean them; the target column is never touched.
+
+Column                  Missing   Missing %
+TransactionID                 0      0.00%
+Amount                      100      0.20%
+TransactionTime               0      0.00%
+MerchantCategory            600      1.20%
+CustomerAge                 501      1.00%
+PreviousTransactions        200      0.40%
+FailedAttempts              150      0.30%
+Location                    750      1.50%
+IsFraud                       0      0.00%
+
+Rows with a duplicate TransactionID : 150
+Unique TransactionIDs               : 50,000
+
+Invalid / suspicious values:
+  Amount <= 0                          65 rows
+  Amount > 100,000                     41 rows
+  CustomerAge <= 0                     15 rows
+  CustomerAge >= 100                   10 rows
+  PreviousTransactions < 0             20 rows
+  FailedAttempts == 99 (sentinel)      12 rows
+
+Inconsistent text labels:
+  MerchantCategory    48 raw variants ->  12 after strip/title
+  Location            96 raw variants ->  24 after strip/title
+
+------------------------------------------------------------------------------
+TARGET / STRUCTURAL CHECKS
+------------------------------------------------------------------------------
+[PASS] IsFraud has no missing values              0 nulls
+[PASS] IsFraud in {0,1}                           [0, 1]
+[PASS] TransactionTime complete                   0 nulls
+[PASS] TransactionTime parses                     YYYY-MM-DD HH:MM:SS
+[PASS] TransactionID complete                     0 nulls
+[PASS] Duplicate TransactionIDs as injected       150 duplicates
+
+------------------------------------------------------------------------------
+CLASS BALANCE (ALL ROWS)
+------------------------------------------------------------------------------
+Legitimate     48,864  (97.436%)
+Fraudulent      1,286  (2.564%)
+Total          50,150  (100.000%)
+
+After removing 150 duplicate records:
+Legitimate     48,720  (97.440%)
+Fraudulent      1,280  (2.560%)
+
+------------------------------------------------------------------------------
+NUMERIC SUMMARY (RAW - INCLUDES INVALID VALUES)
+------------------------------------------------------------------------------
+          Amount  CustomerAge  PreviousTransactions  FailedAttempts
+count   50050.00      49649.0               49950.0         50000.0
+mean      707.29        38.05                 10.04            0.26
+std     18278.74         12.5                 16.26            1.63
+min      -465.49          0.0                  -5.0             0.0
+1%          6.56         18.0                   0.0             0.0
+25%        35.08         29.0                   2.0             0.0
+50%        64.00         38.0                   5.0             0.0
+75%       146.31         46.0                  12.0             0.0
+99%      3100.13         69.0                  75.0             2.0
+max    992985.33        150.0                 223.0            99.0
+
+------------------------------------------------------------------------------
+FRAUD RATE BY MERCHANT CATEGORY (CLEANED TEXT)
+------------------------------------------------------------------------------
+Crypto Exchange      1,515 txns     89 frauds   5.875%
+Gambling             1,523 txns     86 frauds   5.647%
+Electronics          3,401 txns    182 frauds   5.351%
+Jewelry              1,010 txns     54 frauds   5.347%
+Travel               2,923 txns    121 frauds   4.140%
+Online Retail        7,975 txns    292 frauds   3.661%
+Entertainment        3,920 txns     98 frauds   2.500%
+Utilities            3,448 txns     51 frauds   1.479%
+Healthcare           2,907 txns     42 frauds   1.445%
+Fuel                 4,906 txns     65 frauds   1.325%
+Dining               7,029 txns     93 frauds   1.323%
+Groceries            8,993 txns     90 frauds   1.001%
+
+------------------------------------------------------------------------------
+FRAUD RATE BY FAILED ATTEMPTS (VALID 0-12 ONLY)
+------------------------------------------------------------------------------
+FailedAttempts == 0:  40,552 txns   1.105% fraud
+FailedAttempts == 1:   7,851 txns   4.356% fraud
+FailedAttempts == 2:   1,164 txns  25.430% fraud
+FailedAttempts == 3:     288 txns  43.403% fraud
+FailedAttempts == 4:      88 txns  53.409% fraud
+FailedAttempts == 5:      37 txns  48.649% fraud
+FailedAttempts == 6:       8 txns  62.500% fraud
+FailedAttempts >= 6:       8 txns  62.500% fraud
+
+------------------------------------------------------------------------------
+UNIVARIATE SIGNAL (single-feature ROC AUC vs IsFraud)
+------------------------------------------------------------------------------
+Amount                             AUC = 0.523  (n=49,944)
+FailedAttempts                     AUC = 0.764  (n=49,988)
+PreviousTransactions (inverted)    AUC = 0.564  (n=49,930)
+Night transaction (00-05h)         AUC = 0.526  (n=50,150)
+Weekend                            AUC = 0.509  (n=50,150)
+New account (<=2 prior)            AUC = 0.558  (n=49,930)
+
+------------------------------------------------------------------------------
+AMOUNT BY CLASS (VALID AMOUNTS ONLY)
+------------------------------------------------------------------------------
+              count    mean      std  min    25%     50%     75%      95%       max
+Legitimate  48660.0  226.77   617.24  3.0  35.46   63.70  142.67  1001.38  18931.15
+Fraudulent   1284.0  607.75  1897.23  0.5   6.00  102.56  409.93  2591.64  30000.00
+
+------------------------------------------------------------------------------
+TOP LOCATIONS AND FRAUD RATE (CLEANED TEXT)
+------------------------------------------------------------------------------
+Mumbai           4,574 txns   2.449% fraud
+Delhi            4,375 txns   2.971% fraud
+Bengaluru        4,087 txns   2.349% fraud
+Hyderabad        2,722 txns   2.755% fraud
+Chennai          2,590 txns   1.969% fraud
+New York         2,418 txns   3.102% fraud
+Singapore        2,383 txns   2.476% fraud
+London           2,291 txns   2.619% fraud
+
+Note: this is synthetic data. City effects are simulated placeholders for
+acquirer/merchant geography risk, not real-world risk rankings.
+

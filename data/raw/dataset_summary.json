@@ -1,0 +1,54 @@
+{
+  "seed": 42,
+  "rows": 50150,
+  "rows_clean": 50000,
+  "messy": true,
+  "accounts": 6000,
+  "date_start": "2025-01-01 00:09:48",
+  "date_end": "2025-12-31 23:29:08",
+  "target_fraud_rate": 0.026,
+  "expected_fraud_rate": 0.025999999999999995,
+  "realized_fraud_rate": 0.025643070787637088,
+  "intercept": -3.9015242856466648,
+  "data_quality": {
+    "missing": {
+      "Amount": 100,
+      "MerchantCategory": 600,
+      "CustomerAge": 500,
+      "PreviousTransactions": 200,
+      "FailedAttempts": 150,
+      "Location": 750
+    },
+    "invalid": {
+      "Amount <= 0": 65,
+      "Amount > 100000": 40,
+      "CustomerAge <= 0": 15,
+      "CustomerAge >= 100": 10,
+      "PreviousTransactions < 0": 20,
+      "FailedAttempts == 99": 12
+    },
+    "duplicate_rows": 150,
+    "text_noise_rows": 4000
+  },
+  "generated_at": "2026-12-10T06:47:14+00:00",
+  "columns": [
+    "TransactionID",
+    "Amount",
+    "TransactionTime",
+    "MerchantCategory",
+    "CustomerAge",
+    "PreviousTransactions",
+    "FailedAttempts",
+    "Location",
+    "IsFraud"
+  ],
+  "fraud_count": 1286,
+  "amount_usd_valid": {
+    "count": 49944,
+    "min": 0.5,
+    "median": 64.0,
+    "mean": 236.57,
+    "max": 30000.0
+  },
+  "csv_bytes": 3356114
+}

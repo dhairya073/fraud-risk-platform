@@ -1,0 +1,84 @@
+{
+  "trained_at": "2026-12-10T07:09:27+00:00",
+  "random_state": 42,
+  "selected_model": "Random Forest",
+  "best_params": {
+    "classifier__max_depth": 6
+  },
+  "thresholds": {
+    "review_threshold": 0.614953,
+    "block_threshold": 0.815545,
+    "false_negative_cost": 10.0,
+    "false_positive_cost": 1.0,
+    "selected_model": "Random Forest",
+    "chosen_on": "validation set (chronological)"
+  },
+  "validation_metrics_at_threshold": {
+    "threshold": 0.614953,
+    "accuracy": 0.9718666666666667,
+    "precision": 0.4222222222222222,
+    "recall": 0.5397727272727273,
+    "f1": 0.47381546134663344,
+    "roc_auc": 0.8768808804180527,
+    "pr_auc": 0.5246903682663728,
+    "true_negatives": 7194,
+    "false_positives": 130,
+    "false_negatives": 81,
+    "true_positives": 95,
+    "predicted_fraud": 225
+  },
+  "test_metrics_at_threshold": {
+    "threshold": 0.614953,
+    "accuracy": 0.96,
+    "precision": 0.26666666666666666,
+    "recall": 0.5,
+    "f1": 0.34782608695652173,
+    "roc_auc": 0.8691186989100818,
+    "pr_auc": 0.46162467699281245,
+    "true_negatives": 7120,
+    "false_positives": 220,
+    "false_negatives": 80,
+    "true_positives": 80,
+    "predicted_fraud": 300
+  },
+  "test_metrics_at_default": {
+    "threshold": 0.5,
+    "accuracy": 0.914,
+    "precision": 0.15208034433285508,
+    "recall": 0.6625,
+    "f1": 0.24737456242707118,
+    "roc_auc": 0.8691186989100818,
+    "pr_auc": 0.46162467699281245,
+    "true_negatives": 6749,
+    "false_positives": 591,
+    "false_negatives": 54,
+    "true_positives": 106,
+    "predicted_fraud": 697
+  },
+  "split": {
+    "train": {
+      "rows": 35000,
+      "fraud": 944,
+      "start": "2025-01-01 00:09:48",
+      "end": "2025-09-13 22:17:00"
+    },
+    "validation": {
+      "rows": 7500,
+      "fraud": 176,
+      "start": "2025-09-13 22:20:44",
+      "end": "2025-11-06 20:49:36"
+    },
+    "test": {
+      "rows": 7500,
+      "fraud": 160,
+      "start": "2025-11-06 20:57:19",
+      "end": "2025-12-31 23:29:08"
+    }
+  },
+  "dataset": {
+    "raw_rows": 50150,
+    "rows": 50000,
+    "fraud_rate": 0.0256,
+    "n_features": 47
+  }
+}

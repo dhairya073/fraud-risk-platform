@@ -1,0 +1,8 @@
+{
+  "review_threshold": 0.614953,
+  "block_threshold": 0.815545,
+  "false_negative_cost": 10.0,
+  "false_positive_cost": 1.0,
+  "selected_model": "Random Forest",
+  "chosen_on": "validation set (chronological)"
+}

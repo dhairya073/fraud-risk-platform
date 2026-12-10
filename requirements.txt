@@ -1,0 +1,23 @@
+# Core data + modelling
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.10.0
+joblib==1.6.0
+
+# Plots (EDA + evaluation figures)
+matplotlib==3.11.2
+seaborn==0.13.2
+
+# API
+fastapi==0.166.0
+uvicorn==0.56.0
+pydantic==2.14.4
+
+# Tests
+pytest==9.2.0
+httpx==0.29.0
+
+# Notebook execution (optional: only needed to re-run notebooks/01_eda.ipynb)
+nbformat==5.11.1
+nbconvert==7.17.2
+ipykernel==7.4.0

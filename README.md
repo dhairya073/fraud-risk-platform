@@ -422,7 +422,3 @@ The `.venv/` folder is ignored by `.gitignore`. The dataset
 ## AI assistance disclosure
 
 Parts of this project were built with the help of an AI coding assistant.
-Every script was executed, the metrics come from the committed run
-(`reports/evaluation_report.md`), and the API tests were run against the
-committed model. Anyone submitting this work should be able to explain each
-component and should re-run the pipeline themselves.

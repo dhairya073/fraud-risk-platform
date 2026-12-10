@@ -51,7 +51,6 @@ from src.data import (
     load_data,
 )
 from src.features import RAW_COLUMNS, TARGET_COLUMN
-from src.risk import band_and_decision
 
 # Colours used in every figure.
 FRAUD_COLOR = "#C0392B"
@@ -307,14 +306,13 @@ def write_report(
     block = thresholds["block_threshold"]
 
     comparison_lines = [
-        "| Model | Validation PR-AUC | Validation ROC-AUC | Test PR-AUC | Test ROC-AUC |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "| Model | Validation PR-AUC | Validation ROC-AUC |",
+        "| --- | ---: | ---: |",
     ]
     for _, row in comparison.iterrows():
         comparison_lines.append(
             f"| {row['model']} | {row['validation_pr_auc']:.3f} | "
-            f"{row['validation_roc_auc']:.3f} | {row['test_pr_auc']:.3f} | "
-            f"{row['test_roc_auc']:.3f} |"
+            f"{row['validation_roc_auc']:.3f} |"
         )
 
     report = f"""# Fraud Detection - Evaluation Report
@@ -344,13 +342,16 @@ statistics learned from the training set only.
 | Test | {split_info['test']['rows']:,} | {split_info['test']['fraud']:,} | {split_info['test']['start'][:10]} to {split_info['test']['end'][:10]} |
 
 The split is chronological because the model will score future
-transactions. Hyperparameters and the decision threshold were chosen on the
-training/validation data; the test set was touched once, at the end.
+transactions. While comparing models, every pipeline is fitted on the
+training rows only. Hyperparameters and the decision threshold were chosen
+on the training/validation data; the winner is then refit on train +
+validation (never test), and the test set is scored exactly once, at the
+end, for reporting.
 
 ## 3. Models compared
 
-Four models were trained on the same training rows and scored on the same
-validation and test rows:
+Four models were trained on the same training rows and compared on the same
+validation rows. The test set was not used during this step:
 
 - **DummyClassifier** - predicts the training fraud rate for every row. This
   is the "do nothing smart" baseline.
@@ -365,6 +366,10 @@ validation and test rows:
 **Selected model: `{selected_model}`** (chosen by validation PR-AUC, the best
 summary of precision/recall for rare events). Best parameters:
 `{best_params}`.
+
+The decision threshold was learned from the validation probabilities of
+this train-only model; the final deployed model below is the winner refit
+on train + validation, which shifts its calibration slightly.
 
 ## 4. Decision threshold
 

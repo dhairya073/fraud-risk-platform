@@ -5,13 +5,14 @@ Workflow
 1. Load and de-duplicate the raw data, then split it chronologically:
    train (first 70%) -> validation (next 15%) -> test (last 15%).
 2. Train four models: Dummy, Logistic Regression, Random Forest,
-   HistGradientBoosting.
-3. Tune one hyperparameter per tunable model with time-series
+   HistGradientBoosting. Every model is fitted on the training rows only.
+3. Tune one hyper-parameter per tunable model with time-series
    cross-validation *on the training set only*.
 4. Compare models on the validation set and pick the best PR-AUC.
-5. Choose the review/block thresholds from validation business cost.
-6. Refit the winner on train + validation, score the test set once, save
-   the whole pipeline with joblib and write the evaluation report.
+5. Choose the review/block thresholds from the validation probabilities of
+   that train-only model.
+6. Refit the winner on train + validation, score the test set exactly once,
+   save the whole pipeline with joblib and write the evaluation report.
 
 Run with:
     python -m src.train        (or: python src/train.py)
@@ -146,7 +147,10 @@ def main() -> None:
           f"Test: {len(X_test):,} rows")
 
     # ------------------------------------------------------------------
-    # 2-3. Train and tune every candidate on the training rows only
+    # 2-3. Train and tune every candidate on the training rows only.
+    #      The test set is NOT touched here: models are compared on the
+    #      validation rows, and the test rows are scored exactly once at
+    #      the end, by the final refitted model.
     # ------------------------------------------------------------------
     fitted_models: dict[str, object] = {}
     validation_probabilities: dict[str, np.ndarray] = {}
@@ -158,11 +162,9 @@ def main() -> None:
         fitted_models[name] = model
 
         validation_prob = model.predict_proba(X_validation)[:, 1]
-        test_prob = model.predict_proba(X_test)[:, 1]
         validation_probabilities[name] = validation_prob
 
         validation_metrics = compute_metrics(y_validation, validation_prob, 0.5)
-        test_metrics = compute_metrics(y_test, test_prob, 0.5)
 
         comparison_rows.append(
             {
@@ -170,8 +172,6 @@ def main() -> None:
                 "best_params": json.dumps(best_params),
                 "validation_pr_auc": validation_metrics["pr_auc"],
                 "validation_roc_auc": validation_metrics["roc_auc"],
-                "test_pr_auc": test_metrics["pr_auc"],
-                "test_roc_auc": test_metrics["roc_auc"],
             }
         )
         print(f"  validation PR-AUC={validation_metrics['pr_auc']:.3f} "
@@ -191,7 +191,10 @@ def main() -> None:
     print(f"\nSelected model: {selected_name} (validation PR-AUC)")
 
     # ------------------------------------------------------------------
-    # 5. Pick thresholds on validation, using the business cost
+    # 5. Pick thresholds on the validation probabilities of the train-only
+    #    model, using the business cost. (The final model below is refit on
+    #    train + validation, so its calibration shifts slightly; the
+    #    thresholds stay the documented operating point.)
     # ------------------------------------------------------------------
     validation_prob = validation_probabilities[selected_name]
     review_threshold, validation_cost = find_review_threshold(
@@ -238,7 +241,7 @@ def main() -> None:
         "false_negative_cost": FALSE_NEGATIVE_COST,
         "false_positive_cost": FALSE_POSITIVE_COST,
         "selected_model": selected_name,
-        "chosen_on": "validation set (chronological)",
+        "chosen_on": "validation probabilities of the train-only model",
     }
     THRESHOLDS_PATH.write_text(json.dumps(thresholds, indent=2), encoding="utf-8")
 
@@ -285,7 +288,9 @@ def main() -> None:
         "selected_model": selected_name,
         "best_params": selected_params,
         "thresholds": thresholds,
-        "validation_metrics_at_threshold": compute_metrics(
+        # Metrics of the train-only model on validation, before the final
+        # refit on train + validation. Kept for transparency.
+        "validation_metrics_at_threshold_train_only_model": compute_metrics(
             y_validation, validation_prob, review_threshold
         ),
         "test_metrics_at_threshold": test_metrics,

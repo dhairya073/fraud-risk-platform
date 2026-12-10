@@ -25,7 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import app as app_module  # noqa: E402  (import after sys.path tweak)
 from src.data import THRESHOLDS_PATH  # noqa: E402
-from src.risk import BAND_TO_DECISION  # noqa: E402
+from src.risk import BAND_TO_DECISION, risk_band  # noqa: E402
 
 # A complete, valid payload. 250 USD at 02:00 from a Crypto Exchange with 4
 # failed attempts is the "suspicious" example used in the project demo.
@@ -93,12 +93,10 @@ def thresholds() -> dict:
 
 
 def expected_band(probability: float, thresholds: dict) -> str:
-    """Apply the documented rule: probability -> LOW / MEDIUM / HIGH."""
-    if probability >= thresholds["block_threshold"]:
-        return "HIGH"
-    if probability >= thresholds["review_threshold"]:
-        return "MEDIUM"
-    return "LOW"
+    """Use the same risk-band rule as the API (src/risk.py), not a copy."""
+    return risk_band(
+        probability, thresholds["review_threshold"], thresholds["block_threshold"]
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +192,7 @@ def test_predict_wrong_type_is_rejected(client, field, bad_value):
 
 
 # ---------------------------------------------------------------------------
-# 5. Values the model has never seen -> 422
+# 5. Values the model has never seen or out-of-range values -> 422
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize(
@@ -202,16 +200,21 @@ def test_predict_wrong_type_is_rejected(client, field, bad_value):
     [
         ("merchant_category", "Space Tourism"),
         ("location", "Atlantis"),
+        # Amount above the 100,000 the cleaning rules consider valid.
+        ("amount", 500_000.0),
+        # The legacy "unknown" code 99 must be rejected by the API schema,
+        # not silently imputed as a median count.
+        ("failed_attempts", 99),
     ],
-    ids=["unknown-category", "unknown-location"],
+    ids=["unknown-category", "unknown-location", "amount-too-large", "failed-attempts-99"],
 )
-def test_predict_unknown_category_or_location_is_rejected(client, field, bad_value):
+def test_predict_unknown_or_out_of_range_value_is_rejected(client, field, bad_value):
     payload = transaction(**{field: bad_value})
 
     response = client.post("/predict", json=payload)
 
     assert response.status_code == 422, (
-        f"unknown {field} {bad_value!r} should be rejected, got {response.status_code}"
+        f"invalid {field} {bad_value!r} should be rejected, got {response.status_code}"
     )
 
 
@@ -257,6 +260,16 @@ def test_predict_batch_without_transactions_key_is_rejected(client):
     assert response.status_code == 422, "a body without 'transactions' must be rejected"
 
 
+def test_predict_batch_over_1000_items_is_rejected(client):
+    oversized = {"transactions": [VALID_TRANSACTION] * 1001}
+
+    response = client.post("/predict-batch", json=oversized)
+
+    assert response.status_code == 422, (
+        f"a batch over the 1,000-item limit should be rejected, got {response.status_code}"
+    )
+
+
 # ---------------------------------------------------------------------------
 # 9. The lifespan loads the model again for every new app start
 # ---------------------------------------------------------------------------
@@ -264,15 +277,23 @@ def test_predict_batch_without_transactions_key_is_rejected(client):
 def test_health_after_client_restart():
     with TestClient(app_module.app) as first_client:
         first_response = first_client.get("/health")
+        # Remember which model object the first app start loaded.
+        first_model = app_module.app.state.model
 
     # The first context is now closed; a fresh one must load the model again.
     with TestClient(app_module.app) as second_client:
         second_response = second_client.get("/health")
+        second_model = app_module.app.state.model
 
     assert first_response.status_code == 200, first_response.text
     assert second_response.status_code == 200, second_response.text
     assert first_response.json()["model_loaded"] is True
     assert second_response.json()["model_loaded"] is True
+    # joblib.load creates a new object on every startup, so a reloaded model
+    # is never the same Python object as the previous one.
+    assert first_model is not second_model, (
+        "the lifespan should reload the model for a fresh app start"
+    )
 
 
 # ---------------------------------------------------------------------------

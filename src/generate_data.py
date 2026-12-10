@@ -14,8 +14,9 @@ implemented below, so the dataset can be regenerated bit-for-bit with the
 same seed.
 
 Usage:
-    python generate_fraud_dataset.py                    # 50,000 rows, seed 42
-    python generate_fraud_dataset.py --rows 100000 --seed 7
+    python src/generate_data.py                 # 50,000 clean rows + messiness, seed 42
+    python src/generate_data.py --rows 100000 --seed 7
+    python src/generate_data.py --clean         # pristine version, no injected issues
 """
 
 from __future__ import annotations

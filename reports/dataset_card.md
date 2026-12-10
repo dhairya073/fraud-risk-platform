@@ -59,12 +59,12 @@ Injected after the clean data is generated, and counted in the profile:
 | --- | --- | --- |
 | Missing `Amount` | 100 (0.20%) | blank cell |
 | Missing `MerchantCategory` | 600 (1.20%) | blank cell |
-| Missing `CustomerAge` | 500 (1.00%) | blank cell |
+| Missing `CustomerAge` | 501 (1.00%) | blank cell |
 | Missing `Location` | 750 (1.50%) | blank cell |
 | Missing `PreviousTransactions` | 200 (0.40%) | blank cell |
 | Missing `FailedAttempts` | 150 (0.30%) | blank cell |
 | Duplicate records | 150 rows | same `TransactionID` loaded twice |
-| Invalid amounts | 65 ≤ 0, 40 > 100,000 | `-120.50`, `0.00`, `742,913.11` |
+| Invalid amounts | 65 ≤ 0, 41 > 100,000 (raw) | `-120.50`, `0.00`, `742,913.11` |
 | Invalid ages | 15 ≤ 0, 10 ≥ 100 | `0`, `150` |
 | Invalid `PreviousTransactions` | 20 negative | `-3` |
 | `FailedAttempts` sentinel | 12 rows | `99` |
@@ -167,6 +167,10 @@ This overlap keeps `FailedAttempts` strong but imperfect.
 - After de-duplication: **48,720 legitimate / 1,280 fraud = 2.560%**
 - Missing cells: 2,301; target and timestamps complete
 - Raw text variants: 48 categories → 12 after cleaning; 96 locations → 24
+
+Counts above are **raw (all 50,150 rows including duplicates)**; after
+de-duplication some counts drop by 1 (e.g. 41 → 40 huge amounts). The EDA
+notebook reports both views.
 
 ### Fraud rate by category (cleaned text)
 

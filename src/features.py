@@ -181,21 +181,3 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     data.loc[data["PreviousTransactions"].isna(), "NewCustomer"] = np.nan
 
     return data
-
-
-def make_api_dataframe(payload: dict) -> pd.DataFrame:
-    """Build a one-row DataFrame with the same columns the pipeline expects.
-
-    The API receives a flat JSON object; this helper maps it back to the raw
-    column names so the model can be reused without any extra preprocessing.
-    """
-    row = {
-        "Amount": payload["amount"],
-        "TransactionTime": payload["transaction_time"],
-        "MerchantCategory": payload["merchant_category"],
-        "CustomerAge": payload["customer_age"],
-        "PreviousTransactions": payload["previous_transactions"],
-        "FailedAttempts": payload["failed_attempts"],
-        "Location": payload["location"],
-    }
-    return pd.DataFrame([row], columns=RAW_COLUMNS)

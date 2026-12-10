@@ -82,9 +82,10 @@ Financial Dataset/
 │   ├── model_comparison.csv
 │   ├── confusion_matrix.png
 │   ├── roc_pr_curves.png
-│   └── feature_importance.png
+│   ├── feature_importance.png
+│   └── test_metrics.json
 └── tests/
-    └── test_api.py            # 22 API tests
+    └── test_api.py            # 25 API tests
 ```
 
 Two small modules (`data.py`, `risk.py`) were added to the suggested layout so
@@ -166,33 +167,38 @@ What the script does:
 
 1. Removes the 150 duplicate records and splits **chronologically**:
    first 70% train (35,000 rows), next 15% validation (7,500), last 15% test
-   (7,500) — future transactions are never used to train or tune.
+   (7,500).
 2. Trains a `DummyClassifier` baseline, Logistic Regression, Random Forest
-   and HistGradientBoosting.
-3. Tunes one hyper-parameter per model with `TimeSeriesSplit` cross-validation
-   on the training rows only (`average_precision` scoring).
-4. Selects the winner on **validation PR-AUC**, chooses the decision
-   thresholds from validation business cost, refits on train + validation,
-   and scores the test set once.
+   and HistGradientBoosting — every one fitted on the **training rows only**.
+3. Tunes one hyper-parameter for each tunable model (Logistic Regression:
+   `alpha`; Random Forest: `max_depth`) with `TimeSeriesSplit`
+   cross-validation on the training rows only (`average_precision`
+   scoring). Dummy and HistGradientBoosting use sensible defaults.
+4. Selects the winner on **validation PR-AUC**, learns the decision
+   thresholds from the validation probabilities of that train-only model,
+   refits the winner on train + validation (never test), and scores the
+   test set **exactly once**.
 5. Saves the complete pipeline, thresholds, metadata, figures and the
    evaluation report.
 
 ### Results
 
-| Model | Validation PR-AUC | Validation ROC-AUC | Test PR-AUC | Test ROC-AUC |
-| --- | ---: | ---: | ---: | ---: |
-| **Random Forest** (selected) | **0.525** | 0.877 | **0.452** | 0.867 |
-| HistGradientBoosting | 0.524 | 0.890 | 0.438 | 0.865 |
-| Logistic Regression | 0.294 | 0.832 | 0.257 | 0.825 |
-| Dummy (baseline) | 0.023 | 0.500 | 0.021 | 0.500 |
+Comparison on the validation split (train-only models; the test set was not
+used in this step):
 
-PR-AUC is the primary metric because fraud is rare: the random baseline for
-PR-AUC is the fraud rate (~2.6%), not 0.5. The comparison table uses models
-fitted on the training split only; the winner is then refit on
-train + validation, so its final test PR-AUC (0.462) is slightly higher than
-the comparison value (0.452).
+| Model | Validation PR-AUC | Validation ROC-AUC |
+| --- | ---: | ---: |
+| **Random Forest** (selected) | **0.525** | 0.877 |
+| HistGradientBoosting | 0.524 | 0.890 |
+| Logistic Regression | 0.294 | 0.832 |
+| Dummy (baseline) | 0.023 | 0.500 |
 
-### Final test-set metrics (Random Forest, threshold 0.615)
+HistGradientBoosting has the better ROC-AUC but Random Forest wins on
+PR-AUC, the primary metric for rare events (the random baseline for PR-AUC
+is the fraud rate, ~2.6%, not 0.5). The final deployed model is the Random
+Forest refit on train + validation; its one-time test evaluation is below.
+
+### Final test-set metrics (Random Forest, threshold 0.614953)
 
 | Metric | Value |
 | --- | ---: |
@@ -215,20 +221,23 @@ to review.
 ## Step 3 - Risk thresholds and decisions
 
 Missed fraud is assumed to cost **10×** a manual review. Sweeping the
-validation set for `10 × FN + FP` gives:
+validation set for `10 × FN + FP` gives (the thresholds are learned from the
+validation probabilities of the train-only model, then applied to the
+final refit):
 
 | Fraud probability | Risk band | Decision |
 | --- | --- | --- |
-| < 0.615 | LOW | APPROVE |
-| 0.615 – 0.816 | MEDIUM | REVIEW |
-| ≥ 0.816 | HIGH | BLOCK |
+| < 0.614953 | LOW | APPROVE |
+| 0.614953 – 0.815545 | MEDIUM | REVIEW |
+| ≥ 0.815545 | HIGH | BLOCK |
 
 The block threshold is the lowest probability whose validation precision is
 at least 90%, so automatic blocking is only used when the alert is very
 likely genuine. The 10:1 cost ratio is an explicit assumption, easy to change
 in `src/train.py` (`FALSE_NEGATIVE_COST` / `FALSE_POSITIVE_COST`).
 
-Regenerate the evaluation outputs from the saved model at any time:
+Regenerate the test metrics and figures from the saved model at any time
+(the full report itself is produced by `python -m src.train`):
 
 ```powershell
 python -m src.evaluate
@@ -254,7 +263,7 @@ Interactive docs: <http://127.0.0.1:8000/docs>
   "status": "ok",
   "model_loaded": true,
   "model_file": "fraud_model.joblib",
-  "thresholds": { "review_threshold": 0.615, "block_threshold": 0.816, "...": "..." }
+  "thresholds": { "review_threshold": 0.614953, "block_threshold": 0.815545, "...": "..." }
 }
 ```
 
@@ -298,8 +307,10 @@ transactions; an empty list or malformed body returns **422**.
 ### Validation and errors
 
 - unknown category or location → **422**
+- out-of-range values (amount > 100,000, `failed_attempts` > 12, age
+  outside 18–100) → **422**
 - missing field or wrong type → **422**
-- empty or oversized batch → **422**
+- empty, oversized (> 1,000 items) or malformed batch → **422**
 - model unavailable → **503**
 
 ### Field mapping from the challenge example
@@ -328,10 +339,11 @@ mapping is required by the brief.
 python -m pytest tests -v
 ```
 
-22 tests, all passing: health, valid predictions, band/decision consistency,
-missing fields, wrong types, unknown categories/locations, batch order and
-consistency with single predictions, empty batch, malformed batch, model
-reload on restart, and 503 when the model is missing.
+25 pytest tests, all passing: health, valid predictions, band/decision
+consistency, missing fields, wrong types, unknown categories/locations,
+out-of-range values, batch order and consistency with single predictions,
+empty batch, oversized batch, malformed batch, model reload on restart, and
+503 when the model is missing.
 
 ---
 
@@ -342,11 +354,18 @@ reload on restart, and 503 when the model is missing.
 | Drop `TransactionID` | A sequential ID identifies rows and would leak order/time |
 | Remove exact duplicate records before splitting | A duplicate on both sides of the split leaks the same transaction |
 | Chronological split | The API scores future transactions; a random split would be optimistic |
-| All cleaning/imputation/encoding inside a `Pipeline` | `fit` happens on train only; validation/test are transformed with train statistics |
-| Thresholds chosen on validation | The test set is touched once, for reporting only |
+| Cleaning/imputation/encoding inside a `Pipeline` | Models are compared with pipelines fitted on train only; the final artifact is refit on train + validation; **the test set is never fitted on** |
+| Thresholds chosen on the train-only model's validation probabilities | The test set is scored exactly once, for reporting only |
 | Class weights instead of SMOTE | Keeps the pipeline simple and avoids synthetic neighbours; SMOTE would be applied inside the training pipeline only |
 | One fitted pipeline saved with joblib | API preprocessing is identical to training preprocessing; no per-request retraining |
 | PR-AUC + cost-based threshold | Accuracy is misleading at 2.6% prevalence |
+
+A note on the EDA: `notebooks/01_eda.ipynb` is descriptive analysis of the
+full raw feed (it does not fit anything). The feature set used by the model
+was not selected by trying many features against test labels — the derived
+features (hour, night, weekend, log-amount, new-customer) were fixed
+up-front from the known data-generating process, and model/threshold
+selection used only training and validation rows.
 
 The dataset's duplicates are removed in `src/data.py`, and invalid values
 (negative/zero amounts, impossible ages, `99` sentinel, text noise) are turned
@@ -366,7 +385,7 @@ into missing values in `src/features.py` before the imputer runs.
 - **Threshold costs are assumptions.** A different FN:FP ratio moves the
   operating point; the report says so explicitly.
 - **No calibration analysis.** Probabilities are used directly; isotonic or
-  Platt calibration could improve the meaning of the 0.615/0.816 cut-offs.
+  Platt calibration could improve the meaning of the 0.614953/0.815545 cut-offs.
 - **Next steps:** add velocity/device features, compare SMOTE, tune more
   hyper-parameters, add SHAP explanations, monitor drift with PSI/KS on
   features and score distribution, and retrain on a schedule or when
@@ -395,7 +414,7 @@ git remote add origin https://github.com/<your-username>/fraud-risk-platform.git
 git push -u origin main
 ```
 
-The `.venv/` folder and local logs are ignored by `.gitignore`. The dataset
+The `.venv/` folder is ignored by `.gitignore`. The dataset
 (3.2 MB) and the fitted model (2.1 MB) are small enough to commit.
 
 ---

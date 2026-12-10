@@ -38,15 +38,15 @@ from src.risk import band_and_decision
 class Transaction(BaseModel):
     """One transaction exactly as the model needs it."""
 
-    amount: float = Field(..., gt=0, le=1_000_000,
-                          description="Transaction amount in USD, greater than 0")
+    amount: float = Field(..., gt=0, le=100_000,
+                          description="Transaction amount in USD (0 < amount <= 100,000)")
     transaction_time: datetime = Field(..., description="Timestamp, e.g. 2025-12-01T02:14:00")
     merchant_category: str = Field(..., description="One of the 12 known merchant categories")
     customer_age: int = Field(..., ge=18, le=100, description="Customer age in years")
     previous_transactions: int = Field(..., ge=0, le=100_000,
                                        description="Number of earlier transactions on the account")
-    failed_attempts: int = Field(..., ge=0, le=100,
-                                 description="Failed authorization attempts for this transaction")
+    failed_attempts: int = Field(..., ge=0, le=12,
+                                 description="Failed authorization attempts for this transaction (0-12)")
     location: str = Field(..., description="One of the 24 known transaction locations")
 
     @field_validator("merchant_category")
@@ -149,10 +149,14 @@ def _score(transactions: list[Transaction]) -> list[Prediction]:
 
     results = []
     for probability in probabilities:
-        band, decision = band_and_decision(float(probability), review, block)
+        # Round first, then band, so the displayed probability and the band
+        # always agree (a value like 0.6149526 displays as 0.6150 and would
+        # otherwise be banded LOW while showing MEDIUM in the table).
+        probability = round(float(probability), 4)
+        band, decision = band_and_decision(probability, review, block)
         results.append(
             Prediction(
-                fraud_probability=round(float(probability), 4),
+                fraud_probability=probability,
                 risk_band=band,
                 decision=decision,
                 review_threshold=review,
